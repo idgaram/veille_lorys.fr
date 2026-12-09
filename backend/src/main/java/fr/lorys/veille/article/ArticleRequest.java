@@ -5,10 +5,10 @@ import jakarta.validation.constraints.Size;
 
 public record ArticleRequest(
   @NotBlank(message = "Title must not be blank")
-  @Size(max = 160, message = "Title must be less than {max} characters")
+  @Size(max = 160, message = "Title must be at most {max} characters")
   String title,
   @NotBlank(message = "Content must not be blank") String content,
   @NotBlank(message = "Excerpt must not be blank")
-  @Size(max = 300, message = "Excerpt must be less than {max} characters")
+  @Size(max = 300, message = "Excerpt must be at most {max} characters")
   String excerpt
 ) {}
