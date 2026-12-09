@@ -110,7 +110,7 @@ GET {{baseUrl}}/articles/{{other.response.body.$.id}}
 ### PUT sans excerpt → 400
 # excerpt est @NotBlank dans ArticleRequest : @Valid refuse le corps
 # avant le service, et l'article n'est pas modifié.
-# errors : [{ "field": "excerpt", "message": "Excerpt is required" }]
+# errors : [{ "field": "excerpt", "message": "Excerpt must not be blank" }]
 PUT {{baseUrl}}/articles/{{created.response.body.$.id}}
 Content-Type: application/json
 
@@ -125,7 +125,7 @@ Content-Type: application/json
 # Les trois champs sont @NotBlank : @Valid refuse le corps vide,
 # et rien n'arrive en base.
 # errors : une entrée par champ, title, excerpt et content,
-# avec "Title is required", "Excerpt is required" et "Content is required".
+# avec "Title must no be blank", "Excerpt must no be blank" et "Content must no be blank".
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
@@ -173,7 +173,7 @@ Content-Type: application/json
 ### POST avec un title fait de trois espaces → 400
 # @NotBlank sur title refuse une chaîne vide ou faite d'espaces.
 # @Size ne joue pas ici : trois caractères respectent la limite.
-# errors : [{ "field": "title", "message": "Title is required" }]
+# errors : [{ "field": "title", "message": "Title must not be blank" }]
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
