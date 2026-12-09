@@ -1,10 +1,10 @@
 package fr.lorys.veille.error;
 
-import fr.lorys.veille.article.Article;
 import fr.lorys.veille.article.ArticleNotFoundException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -18,6 +18,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+  private static final Logger log = LoggerFactory.getLogger(
+    ApiExceptionHandler.class
+  );
+
   @ExceptionHandler(ArticleNotFoundException.class)
   public ProblemDetail handleArticleNotFound(ArticleNotFoundException ex) {
     return ProblemDetail.forStatusAndDetail(
@@ -29,7 +33,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
     MethodArgumentNotValidException ex,
-    org.springframework.http.HttpHeaders headers,
+    HttpHeaders headers,
     HttpStatusCode status,
     WebRequest request
   ) {
@@ -45,10 +49,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   record InvalidField(String field, String message) {}
-
-  private static final Logger log = LoggerFactory.getLogger(
-    ApiExceptionHandler.class
-  );
 
   @ExceptionHandler(Exception.class)
   public ProblemDetail handleUnexpected(Exception ex) {
