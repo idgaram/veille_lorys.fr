@@ -5,6 +5,11 @@
 # réutilisent l'id des deux articles créés au début. Après un redémarrage
 # de VS Code, renvoyer d'abord ces deux POST.
 # L'id 0 sert d'article inexistant : les id générés par Postgres commencent à 1.
+#
+# Les erreurs sortent au format ProblemDetail (RFC 9457) :
+# Content-Type: application/problem+json, avec title, status, detail et instance.
+# Un 400 de validation ajoute la liste errors : [{ "field": …, "message": … }],
+# dans un ordre quelconque.
 
 @baseUrl = http://localhost:8080/api
 
@@ -19,6 +24,8 @@ Content-Type: application/json
   "content": "Contenu du premier article"
 }
 
+### ---------------------------------------------------------------------------------
+
 ### Créer un second article → 201 (sert aux tests sur l'id du corps)
 # @name other
 POST {{baseUrl}}/articles
@@ -30,17 +37,31 @@ Content-Type: application/json
   "content": "Contenu du second article"
 }
 
+### ---------------------------------------------------------------------------------
+
 ### Liste des articles → 200
 GET {{baseUrl}}/articles
+
+### ---------------------------------------------------------------------------------
 
 ### Lire l'article créé → 200
 GET {{baseUrl}}/articles/{{created.response.body.$.id}}
 
+### ---------------------------------------------------------------------------------
+
 ### Lire un article inexistant → 404
+# ApiExceptionHandler traduit ArticleNotFoundException :
+# detail "Could not find article 0".
 GET {{baseUrl}}/articles/0
 
+### ---------------------------------------------------------------------------------
+
 ### Lire avec un id mal formé → 400
+# Traduit par la méthode héritée de ResponseEntityExceptionHandler :
+# detail "Failed to convert 'id' with value: 'abc'".
 GET {{baseUrl}}/articles/abc
+
+### ---------------------------------------------------------------------------------
 
 ### Modifier l'article créé → 200, avec les nouvelles valeurs
 PUT {{baseUrl}}/articles/{{created.response.body.$.id}}
@@ -52,7 +73,10 @@ Content-Type: application/json
   "content": "Contenu modifié"
 }
 
+### ---------------------------------------------------------------------------------
+
 ### Modifier un article inexistant → 404
+# Même réponse que la lecture : detail "Could not find article 0".
 PUT {{baseUrl}}/articles/0
 Content-Type: application/json
 
@@ -61,6 +85,8 @@ Content-Type: application/json
   "excerpt": "Introuvable",
   "content": "Introuvable"
 }
+
+### ---------------------------------------------------------------------------------
 
 ### Envoyer l'id du second article dans le corps → 200
 # L'id du chemin fait foi : seul le premier article est modifié.
@@ -74,12 +100,17 @@ Content-Type: application/json
   "content": "Contenu"
 }
 
+### ---------------------------------------------------------------------------------
+
 ### Vérifier que le second article n'a pas changé → 200, titre "Second article"
 GET {{baseUrl}}/articles/{{other.response.body.$.id}}
 
-### Limite connue : PUT sans excerpt → 500 au lieu de 400
-# PUT remplace tout l'article : le champ absent devient null,
-# et la colonne not null le refuse. Corrigé par @Valid à l'étape 1.
+### ---------------------------------------------------------------------------------
+
+### PUT sans excerpt → 400
+# excerpt est @NotBlank dans ArticleRequest : @Valid refuse le corps
+# avant le service, et l'article n'est pas modifié.
+# errors : [{ "field": "excerpt", "message": "Excerpt is required" }]
 PUT {{baseUrl}}/articles/{{created.response.body.$.id}}
 Content-Type: application/json
 
@@ -88,25 +119,40 @@ Content-Type: application/json
   "content": "Contenu"
 }
 
-### Limite connue : POST sans champs → 500 au lieu de 400
-# Même cause : rien ne vérifie le corps avant la base. Corrigé par @Valid à l'étape 1.
+### ---------------------------------------------------------------------------------
+
+### POST sans champs → 400
+# Les trois champs sont @NotBlank : @Valid refuse le corps vide,
+# et rien n'arrive en base.
+# errors : une entrée par champ, title, excerpt et content,
+# avec "Title is required", "Excerpt is required" et "Content is required".
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
 {}
 
-### Limite connue : POST avec un id existant → 201, mais écrase le second article
-# Jackson remplit l'id malgré l'absence de setter, puis save() voit un id
-# et fait une mise à jour au lieu d'une création. Corrigé par les DTO à l'étape 1.
+### ---------------------------------------------------------------------------------
+
+### POST avec l'id du second article → 201, crée un nouvel article
+# @name withExistingId
+# ArticleRequest n'a pas de composant id : Jackson ignore la valeur,
+# et le service part d'un article neuf. Le second article n'est pas touché.
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
 {
   "id": {{other.response.body.$.id}},
-  "title": "Écrasé par un POST",
+  "title": "Créé malgré un id dans le corps",
   "excerpt": "Résumé",
   "content": "Contenu"
 }
+
+### ---------------------------------------------------------------------------------
+
+### Vérifier que le second article n'a pas changé → 200, titre "Second article"
+GET {{baseUrl}}/articles/{{other.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
 
 ### POST avec un id inexistant → 201, crée un nouvel article
 # @name withUnknownId
@@ -122,9 +168,12 @@ Content-Type: application/json
   "content": "Contenu"
 }
 
-### POST avec un title : "   " → 400 bad request
-# l'ajout de @Valid sur les paramètres @RequestBody du controller et 
-# @NotBlank sur title refusent une chaîne vide ou faite d'espaces.
+### ---------------------------------------------------------------------------------
+
+### POST avec un title fait de trois espaces → 400
+# @NotBlank sur title refuse une chaîne vide ou faite d'espaces.
+# @Size ne joue pas ici : trois caractères respectent la limite.
+# errors : [{ "field": "title", "message": "Title is required" }]
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
@@ -134,9 +183,12 @@ Content-Type: application/json
   "content": "Contenu de l'article avec 3 espaces"
 }
 
-### POST avec un title de 161 caractères → 400 bad request
+### ---------------------------------------------------------------------------------
+
+### POST avec un title de 161 caractères → 400
 # @Size(max = 160) sur title refuse la valeur : @Valid répond 400
 # avant le service, et aucun article n'est créé.
+# errors : [{ "field": "title", "message": "Title must be at most 160 characters" }]
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
@@ -146,21 +198,68 @@ Content-Type: application/json
   "content": "Contenu de l'article avec 161 caractères"
 }
 
+### ---------------------------------------------------------------------------------
 
 ### Supprimer l'article créé → 204
 DELETE {{baseUrl}}/articles/{{created.response.body.$.id}}
 
+### ---------------------------------------------------------------------------------
+
 ### Vérifier qu'il n'existe plus → 404
 GET {{baseUrl}}/articles/{{created.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
 
 ### Supprimer à nouveau → 404 (choix : cohérent avec GET et PUT)
 DELETE {{baseUrl}}/articles/{{created.response.body.$.id}}
 
+### ---------------------------------------------------------------------------------
+
 ### Nettoyage : supprimer le second article → 204
 DELETE {{baseUrl}}/articles/{{other.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
 
 ### Nettoyage : supprimer l'article créé malgré un id existant → 204
 DELETE {{baseUrl}}/articles/{{withExistingId.response.body.$.id}}
 
+### ---------------------------------------------------------------------------------
+
 ### Nettoyage : supprimer l'article créé malgré un id inexistant → 204
 DELETE {{baseUrl}}/articles/{{withUnknownId.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
+
+### Route inconnue → 404
+# Aucun contrôleur ne répond : Spring cherche un fichier statique, n'en trouve pas,
+# et la méthode héritée de ResponseEntityExceptionHandler répond.
+# detail "No static resource api/nimporte-quoi."
+GET {{baseUrl}}/nimporte-quoi
+
+### ---------------------------------------------------------------------------------
+
+### POST sans Content-Type → 415
+# Spring ne sait pas lire ce corps sans type JSON : méthode héritée
+# de ResponseEntityExceptionHandler. L'en-tête Accept de la réponse
+# liste les formats acceptés.
+POST {{baseUrl}}/articles
+
+{ "title": "Sans type", "excerpt": "Résumé", "content": "Contenu" }
+
+### ---------------------------------------------------------------------------------
+
+### JSON mal formé → 400
+# Jackson ne peut pas lire le corps : méthode héritée de
+# ResponseEntityExceptionHandler, sans le détail de l'erreur de lecture.
+POST {{baseUrl}}/articles
+Content-Type: application/json
+
+{ "title": "Virgule manquante" "excerpt": "Résumé" }
+
+### ---------------------------------------------------------------------------------
+
+# Erreur imprévue → 500 : pas de requête dédiée, il faut arrêter la base.
+# docker compose stop db, puis GET {{baseUrl}}/articles (jusqu'à 30 secondes).
+# Réponse générique : detail "An unexpected error occurred.", sans détail interne.
+# La trace complète est dans les logs de l'application (niveau ERROR).
+# Redémarrer ensuite la base : docker compose start db.
