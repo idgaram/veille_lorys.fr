@@ -10,6 +10,10 @@
 # Content-Type: application/problem+json, avec title, status, detail et instance.
 # Un 400 de validation ajoute la liste errors : [{ "field": …, "message": … }],
 # dans un ordre quelconque.
+# Pour réinitialiser la base de donnée : 
+# docker compose down -v
+# docker compose up -d
+#(rejoué sans base vide, le fichier donne des 409 sur les POST (slugs déjà pris)
 
 @baseUrl = http://localhost:8080/api
 
@@ -128,10 +132,10 @@ Content-Type: application/json
 ### ---------------------------------------------------------------------------------
 
 ### POST sans champs → 400
-# Les trois champs sont @NotBlank : @Valid refuse le corps vide,
+# Les quatres champs sont @NotBlank : @Valid refuse le corps vide,
 # et rien n'arrive en base.
 # errors : une entrée par champ, title, excerpt et content,
-# avec "Slug must not be blank", "Title must no be blank", "Excerpt must no be blank" et "Content must no be blank".
+# avec "Slug must not be blank", "Title must not be blank", "Excerpt must not be blank" et "Content must not be blank".
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
@@ -209,37 +213,6 @@ Content-Type: application/json
 }
 
 ### ---------------------------------------------------------------------------------
-
-### Supprimer l'article créé → 204
-DELETE {{baseUrl}}/articles/{{created.response.body.$.id}}
-
-### ---------------------------------------------------------------------------------
-
-### Vérifier qu'il n'existe plus → 404
-GET {{baseUrl}}/articles/{{created.response.body.$.id}}
-
-### ---------------------------------------------------------------------------------
-
-### Supprimer à nouveau → 404 (choix : cohérent avec GET et PUT)
-DELETE {{baseUrl}}/articles/{{created.response.body.$.id}}
-
-### ---------------------------------------------------------------------------------
-
-### Nettoyage : supprimer le second article → 204
-DELETE {{baseUrl}}/articles/{{other.response.body.$.id}}
-
-### ---------------------------------------------------------------------------------
-
-### Nettoyage : supprimer l'article créé malgré un id existant → 204
-DELETE {{baseUrl}}/articles/{{withExistingId.response.body.$.id}}
-
-### ---------------------------------------------------------------------------------
-
-### Nettoyage : supprimer l'article créé malgré un id inexistant → 204
-DELETE {{baseUrl}}/articles/{{withUnknownId.response.body.$.id}}
-
-### ---------------------------------------------------------------------------------
-
 ### Route inconnue → 404
 # Aucun contrôleur ne répond : Spring cherche un fichier statique, n'en trouve pas,
 # et la méthode héritée de ResponseEntityExceptionHandler répond.
@@ -268,9 +241,9 @@ Content-Type: application/json
 
 ### ---------------------------------------------------------------------------------
 
-### slug mal formé → 400
-# Jackson ne peut pas lire le corps : méthode héritée de
-# ResponseEntityExceptionHandler, sans le détail de l'erreur de lecture.
+### POST avec un slug mal formé → 400
+# @Pattern sur slug refuse les majuscules, les espaces et les accents.
+# errors : [{ "field": "slug", "message": "Slug must contain only lowercase letters, digits and hyphens" }]
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
@@ -278,13 +251,73 @@ Content-Type: application/json
 
 ### ---------------------------------------------------------------------------------
 
-### slug déjà pris → 500(générique à traduire en 409 plus tard)
-# La base refuse le doublon (la contraite article_slug_key)
-# Spring lève une DataIntegrityViolationException
+### POST avec un slug déjà pris → 409
+# Le service vérifie existsBySlug avant d'enregistrer : SlugAlreadyUsedException,
+# traduite en 409 par ApiExceptionHandler. detail "Slug 'second-article' is already used".
+# La contrainte unique article_slug_key reste le filet de sécurité (requêtes simultanées).
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
 { "slug": "second-article","title": "avec slug déjà existant", "excerpt": "Résumé", "content": "Contenu"  }
+
+### ---------------------------------------------------------------------------------
+
+### Donner au premier article le slug du second → 409
+# detail "Slug 'second-article' is already used"
+PUT {{baseUrl}}/articles/{{created.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "slug": "second-article",
+  "title": "Premier article modifié",
+  "excerpt": "Résumé",
+  "content": "Contenu"
+}
+
+### ---------------------------------------------------------------------------------
+
+### Modifier le second article en gardant son propre slug → 200
+# existsBySlugAndIdNot exclut l'article lui-même : son propre slug n'est pas un conflit.
+# Avec existsBySlug seul, cette requête répondrait 409.
+PUT {{baseUrl}}/articles/{{other.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "slug": "second-article",
+  "title": "Second article modifié avec le même slug",
+  "excerpt": "Résumé du second article",
+  "content": "Contenu du second article"
+}
+
+### ---------------------------------------------------------------------------------
+
+### Supprimer l'article créé → 204
+DELETE {{baseUrl}}/articles/{{created.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
+
+### Vérifier qu'il n'existe plus → 404
+GET {{baseUrl}}/articles/{{created.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
+
+### Supprimer à nouveau → 404 (choix : cohérent avec GET et PUT)
+DELETE {{baseUrl}}/articles/{{created.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
+
+### Nettoyage : supprimer le second article → 204
+DELETE {{baseUrl}}/articles/{{other.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
+
+### Nettoyage : supprimer l'article créé malgré un id existant → 204
+DELETE {{baseUrl}}/articles/{{withExistingId.response.body.$.id}}
+
+### ---------------------------------------------------------------------------------
+
+### Nettoyage : supprimer l'article créé malgré un id inexistant → 204
+DELETE {{baseUrl}}/articles/{{withUnknownId.response.body.$.id}}
 
 ### ---------------------------------------------------------------------------------
 
