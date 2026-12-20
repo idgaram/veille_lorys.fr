@@ -47,5 +47,6 @@ public class ArticleService {
     article.setTitle(request.title());
     article.setContent(request.content());
     article.setExcerpt(request.excerpt());
+    article.setSlug(request.slug());
   }
 }
