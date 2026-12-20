@@ -19,6 +19,7 @@ POST {{baseUrl}}/articles
 Content-Type: application/json
 
 {
+  "slug": "premier-article",
   "title": "Premier article",
   "excerpt": "Résumé du premier article",
   "content": "Contenu du premier article"
@@ -32,6 +33,7 @@ POST {{baseUrl}}/articles
 Content-Type: application/json
 
 {
+  "slug": "second-article",
   "title": "Second article",
   "excerpt": "Résumé du second article",
   "content": "Contenu du second article"
@@ -68,6 +70,7 @@ PUT {{baseUrl}}/articles/{{created.response.body.$.id}}
 Content-Type: application/json
 
 {
+  "slug": "premier-article-modifie",
   "title": "Premier article modifié",
   "excerpt": "Résumé modifié",
   "content": "Contenu modifié"
@@ -81,6 +84,7 @@ PUT {{baseUrl}}/articles/0
 Content-Type: application/json
 
 {
+  "slug": "introuvable",
   "title": "Introuvable",
   "excerpt": "Introuvable",
   "content": "Introuvable"
@@ -95,6 +99,7 @@ Content-Type: application/json
 
 {
   "id": {{other.response.body.$.id}},
+  "slug": "changement-id",
   "title": "Tentative de changement d'id",
   "excerpt": "Résumé",
   "content": "Contenu"
@@ -115,6 +120,7 @@ PUT {{baseUrl}}/articles/{{created.response.body.$.id}}
 Content-Type: application/json
 
 {
+  "slug": "sans-resume",
   "title": "Sans résumé",
   "content": "Contenu"
 }
@@ -125,7 +131,7 @@ Content-Type: application/json
 # Les trois champs sont @NotBlank : @Valid refuse le corps vide,
 # et rien n'arrive en base.
 # errors : une entrée par champ, title, excerpt et content,
-# avec "Title must no be blank", "Excerpt must no be blank" et "Content must no be blank".
+# avec "Slug must not be blank", "Title must no be blank", "Excerpt must no be blank" et "Content must no be blank".
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
@@ -142,6 +148,7 @@ Content-Type: application/json
 
 {
   "id": {{other.response.body.$.id}},
+  "slug": "id-existant",
   "title": "Créé malgré un id dans le corps",
   "excerpt": "Résumé",
   "content": "Contenu"
@@ -163,6 +170,7 @@ Content-Type: application/json
 
 {
   "id": 0,
+  "slug": "post-avec-id-inexistant",
   "title": "Créé malgré l'id 0",
   "excerpt": "Résumé",
   "content": "Contenu"
@@ -178,6 +186,7 @@ POST {{baseUrl}}/articles
 Content-Type: application/json
 
 {
+  "slug": "article-avec-3-espaces",
   "title": "   ",
   "excerpt": "article avec 3 espaces",
   "content": "Contenu de l'article avec 3 espaces"
@@ -193,6 +202,7 @@ POST {{baseUrl}}/articles
 Content-Type: application/json
 
 {
+  "slug": "article-avec-161-caracteres",
   "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "excerpt": "article avec 161 caractères",
   "content": "Contenu de l'article avec 161 caractères"
@@ -244,7 +254,7 @@ GET {{baseUrl}}/nimporte-quoi
 # liste les formats acceptés.
 POST {{baseUrl}}/articles
 
-{ "title": "Sans type", "excerpt": "Résumé", "content": "Contenu" }
+{ "slug": "sans-type","title": "Sans type", "excerpt": "Résumé", "content": "Contenu" }
 
 ### ---------------------------------------------------------------------------------
 
@@ -254,7 +264,27 @@ POST {{baseUrl}}/articles
 POST {{baseUrl}}/articles
 Content-Type: application/json
 
-{ "title": "Virgule manquante" "excerpt": "Résumé" }
+{ "slug": "json-mal-forme","title": "Virgule manquante" "excerpt": "Résumé", "content": "Contenu"  }
+
+### ---------------------------------------------------------------------------------
+
+### slug mal formé → 400
+# Jackson ne peut pas lire le corps : méthode héritée de
+# ResponseEntityExceptionHandler, sans le détail de l'erreur de lecture.
+POST {{baseUrl}}/articles
+Content-Type: application/json
+
+{ "slug": "slug mal formé","title": "Virgule manquante", "excerpt": "Résumé", "content": "Contenu"  }
+
+### ---------------------------------------------------------------------------------
+
+### slug déjà pris → 500(générique à traduire en 409 plus tard)
+# La base refuse le doublon (la contraite article_slug_key)
+# Spring lève une DataIntegrityViolationException
+POST {{baseUrl}}/articles
+Content-Type: application/json
+
+{ "slug": "second-article","title": "avec slug déjà existant", "excerpt": "Résumé", "content": "Contenu"  }
 
 ### ---------------------------------------------------------------------------------
 
