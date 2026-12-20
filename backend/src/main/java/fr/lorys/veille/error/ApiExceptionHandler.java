@@ -1,6 +1,7 @@
 package fr.lorys.veille.error;
 
 import fr.lorys.veille.article.ArticleNotFoundException;
+import fr.lorys.veille.article.SlugAlreadyUsedException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +27,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   public ProblemDetail handleArticleNotFound(ArticleNotFoundException ex) {
     return ProblemDetail.forStatusAndDetail(
       HttpStatus.NOT_FOUND,
+      ex.getMessage()
+    );
+  }
+
+  @ExceptionHandler(SlugAlreadyUsedException.class)
+  public ProblemDetail handleSlugAlreadyUsed(SlugAlreadyUsedException ex) {
+    return ProblemDetail.forStatusAndDetail(
+      HttpStatus.CONFLICT,
       ex.getMessage()
     );
   }
