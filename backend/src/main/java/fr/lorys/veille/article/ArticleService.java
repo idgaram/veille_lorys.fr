@@ -22,12 +22,18 @@ public class ArticleService {
 
   ArticleResponse create(ArticleRequest request) {
     Article article = new Article();
+    if (repository.existsBySlug(request.slug())) {
+      throw new SlugAlreadyUsedException(request.slug());
+    }
     copyFields(request, article);
     return ArticleResponse.from(repository.save(article));
   }
 
   ArticleResponse update(Long id, ArticleRequest request) {
     Article article = getOrThrow(id);
+    if (repository.existsBySlugAndIdNot(request.slug(), id)) {
+      throw new SlugAlreadyUsedException(request.slug());
+    }
     copyFields(request, article);
     return ArticleResponse.from(repository.save(article));
   }
